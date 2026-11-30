@@ -73,17 +73,33 @@ class UsedCarCheck:
             self.lg.db.set_meta("used_car_report", result)
             self.state.update(result=result, step="Done", progress=100)
         except AdapterLost as e:
-            self.state["error"] = f"Lost the scanner during the check: {e}"
+            self.state["error"] = (f"The check stopped: lost the scanner ({e}). Check it's plugged in and connected, "
+                                   "then run the check again." + (" The report below is from the last finished check."
+                                                                   if self.state.get("result") else ""))
         except Exception as e:
             traceback.print_exc()
             self.state["error"] = f"{type(e).__name__}: {e}"
         finally:
             self.state["running"] = False
 
+    def _retry(self, fn, *args):
+        """Bluetooth scanners drop the odd reply. Wait for the link to come back and try again (3 tries)."""
+        for attempt in range(3):
+            try:
+                return fn(*args)
+            except AdapterLost:
+                if attempt == 2:
+                    raise
+                self._step(self.state["step"].split(" (")[0] + " (scanner hiccup, retrying…)", self.state["progress"])
+                end = time.time() + 20
+                time.sleep(2)
+                while time.time() < end and self.lg.status != "connected":
+                    time.sleep(0.5)
+
     def _read(self, pid: int) -> bytes | None:
         if pid not in self.lg.supported:
             return None
-        return self.lg.elm.request(1, pid)
+        return self._retry(self.lg.elm.request, 1, pid)
 
     def _check(self) -> dict:
         lg, items = self.lg, []
@@ -93,7 +109,7 @@ class UsedCarCheck:
 
         # 1. fault codes ------------------------------------------------------------
         self._step("Reading fault codes", 5)
-        d = lg.read_dtcs()
+        d = self._retry(lg.read_dtcs)
         codes = [{"kind": k, **c} for k in ("stored", "pending", "permanent") for c in d[k]]
         n_codes = f"{len(codes)} code" + ("" if len(codes) == 1 else "s")
         if d["mil_on"]:
@@ -159,7 +175,7 @@ class UsedCarCheck:
         rpm_now = lg.latest.get("rpm") or 0
         battery = None
         if rpm_now < 300:
-            v = lg.elm.voltage()
+            v = self._retry(lg.elm.voltage)
             if v is not None:
                 st = "good" if v >= 12.4 else "warning" if v >= 12.0 else "serious"
                 battery = ("battery", "Battery (engine off)", st, f"{v:.1f} V",

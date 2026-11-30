@@ -267,7 +267,10 @@ class CarLogger(threading.Thread):
                 for s in SENSORS:
                     if s.pid is None or s.pid not in self.supported or s.hidden:
                         continue
-                    fd = elm.request(2, s.pid, "00")
+                    try:
+                        fd = elm.request(2, s.pid, "00")
+                    except AdapterLost:
+                        fd = None   # a freeze-frame value is nice to have; don't lose the codes over one slow reply
                     if fd and len(fd) >= s.nbytes:
                         v = float(s.decode(fd))
                         if s.key == "boost":
