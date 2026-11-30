@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car dashboard</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --surface-2: #f0efec;
+  --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --ring: rgba(11,11,11,0.10);
+  --s1: #2a78d6; --s2: #eb6834;
+  --good: #0ca30c; --warning: #fab219; --serious: #ec835a; --critical: #d03b3b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --surface-2: #232322;
+    --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,0.10);
+    --s1: #3987e5; --s2: #d95926;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 14px 24px; border-bottom: 1px solid var(--ring); background: var(--surface);
+  position: sticky; top: 0; z-index: 5; }
+header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+header .sub { color: var(--ink-2); font-size: 13px; }
+nav { display: flex; gap: 4px; margin-left: auto; }
+nav button { font: inherit; border: 0; background: transparent; color: var(--ink-2);
+  padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+nav button.on { background: var(--surface-2); color: var(--ink); font-weight: 600; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px;
+  background: var(--surface-2); font-size: 12.5px; color: var(--ink-2); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.badge-sim { background: var(--warning); color: #0b0b0b; font-weight: 650; }
+main { padding: 20px 24px 60px; max-width: 1400px; margin: 0 auto; }
+section[hidden] { display: none; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 14px 16px; }
+.card h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+.big { font-size: 44px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.1; margin-top: 4px; }
+.big small { font-size: 15px; font-weight: 500; color: var(--ink-2); margin-left: 4px; letter-spacing: 0; }
+.mid { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.mid small { font-size: 13px; font-weight: 500; color: var(--ink-2); margin-left: 3px; }
+.muted { color: var(--muted); font-size: 12.5px; }
+.ink2 { color: var(--ink-2); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.tile .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.info-btn { margin-left: auto; border: 1px solid var(--ring); background: transparent; color: var(--ink-2);
+  width: 22px; height: 22px; border-radius: 50%; cursor: pointer; font: 600 12px/1 system-ui; }
+.learn { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); background: var(--surface-2); padding: 10px 12px; border-radius: 8px; }
+.chart { position: relative; margin-top: 8px; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--ring);
+  box-shadow: 0 4px 16px rgba(0,0,0,.18); border-radius: 8px; padding: 6px 9px; font-size: 12px;
+  white-space: nowrap; z-index: 3; display: none; }
+.tip b { font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+.legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.seg { display: inline-flex; background: var(--surface-2); border-radius: 8px; padding: 2px; }
+.seg button { font: inherit; font-size: 12.5px; border: 0; background: transparent; color: var(--ink-2); padding: 4px 10px; border-radius: 6px; cursor: pointer; }
+.seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--ring); }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--grid); font-size: 13px; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; }
+td.num, th.num { text-align: right; }
+tr.click { cursor: pointer; } tr.click:hover td { background: var(--surface-2); }
+tr.sel td { background: var(--surface-2); font-weight: 600; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+.status .ic { width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center;
+  font-size: 11px; font-weight: 800; color: #fff; }
+.st-good .ic { background: var(--good); } .st-warning .ic { background: var(--warning); color: #0b0b0b; }
+.st-serious .ic { background: var(--serious); } .st-critical .ic { background: var(--critical); }
+.st-info .ic, .st-unknown .ic { background: var(--muted); }
+.code { font: 650 15px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; }
+.btn { font: inherit; font-size: 13px; border: 1px solid var(--ring); background: var(--surface-2); color: var(--ink);
+  padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.danger { color: var(--critical); }
+.empty { color: var(--muted); padding: 24px; text-align: center; }
+.banner { padding: 10px 14px; border-radius: 10px; background: var(--surface-2); margin-bottom: 14px; color: var(--ink-2); }
+.pidlist { columns: 2; font-size: 12.5px; color: var(--ink-2); padding-left: 18px; margin: 6px 0 0; }
+/* used-car check */
+.btn.primary { background: var(--s1); color: #fff; border-color: transparent; font-weight: 600; padding: 8px 18px; }
+.uc-top { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start; }
+.uc-top h2 { margin: 0 0 4px; font-size: 22px; }
+.uc-top ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); font-size: 13px; }
+.uc-actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; min-width: 190px; }
+.bar { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-top: 12px; }
+.bar i { display: block; height: 100%; background: var(--s1); width: 0; transition: width .5s; }
+.uc-step { margin-top: 8px; font-weight: 600; }
+.uc-step.ask { color: var(--s2); font-size: 16px; }
+.counts { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 12px; align-items: center; }
+.uc-item { border-left: 4px solid var(--muted); }
+.uc-item.st-good { border-left-color: var(--good); } .uc-item.st-warning { border-left-color: var(--warning); }
+.uc-item.st-serious { border-left-color: var(--serious); } .uc-item.st-critical { border-left-color: var(--critical); }
+.uc-item .val { font-size: 20px; font-weight: 650; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
+.uc-item p { margin: 4px 0 0; color: var(--ink-2); font-size: 13px; }
+.check { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-bottom: 1px solid var(--grid); font-size: 13.5px; }
+.check input { width: 18px; height: 18px; margin-top: 1px; flex: none; }
+.prompt { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface-2); padding: 8px 10px; border-radius: 8px; margin: 6px 0; }
+.print-only { display: none; }
+@media print {
+  :root { color-scheme: light; --page: #fff; --surface: #fff; --surface-2: #f0efec; --ink: #0b0b0b; --ink-2: #3d3c39;
+    --muted: #6b6a65; --grid: #e1e0d9; --ring: rgba(11,11,11,0.18); }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  header, nav, .noprint, main > section:not(#tab-usedcar) { display: none !important; }
+  #tab-usedcar { display: block !important; }
+  .print-only { display: block; }
+  body { background: #fff; color: #000; } .card { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="title">Car dashboard</h1>
+    <div class="sub" id="sub">Connecting…</div>
+  </div>
+  <span class="pill" id="conn"><span class="dot"></span><span>starting</span></span>
+  <span class="pill badge-sim" id="simbadge" hidden>SIMULATED CAR</span>
+  <button class="btn" id="blebtn" hidden>Connect scanner</button>
+  <button class="btn" id="bleall" hidden title="Use this if OBD BLE isn't in the list">Other device…</button>
+  <nav>
+    <button data-tab="live" class="on">Live</button>
+    <button data-tab="trips">Trips</button>
+    <button data-tab="health">Health &amp; codes</button>
+    <button data-tab="usedcar">Used car check</button>
+  </nav>
+</header>
+
+<main>
+<!-- ========================= LIVE ========================= -->
+<section id="tab-live">
+  <div class="banner" id="sleepbanner" hidden></div>
+  <div class="hero">
+    <div class="card"><h3>Speed</h3><div class="big" id="h-speed">–<small>km/h</small></div></div>
+    <div class="card"><h3>Engine speed</h3><div class="big" id="h-rpm">–<small>rpm</small></div></div>
+    <div class="card"><h3>This trip</h3><div class="mid" id="h-trip">–</div><div class="muted" id="h-trip2">Starts when the engine runs</div></div>
+    <div class="card"><h3>Check-engine light</h3><div class="mid" id="h-mil">–</div><div class="muted" id="h-mil2"></div></div>
+  </div>
+  <div class="row">
+    <span class="muted">Chart window</span>
+    <div class="seg" id="win">
+      <button data-s="120">2 min</button><button data-s="300" class="on">5 min</button><button data-s="900">15 min</button>
+    </div>
+    <span class="muted">Tap ⓘ on any sensor to learn what it means.</span>
+  </div>
+  <div class="grid" id="tiles"></div>
+</section>
+
+<!-- ========================= TRIPS ========================= -->
+<section id="tab-trips" hidden>
+  <div class="card" style="margin-bottom:12px">
+    <table id="trip-table"><thead><tr>
+      <th>Started</th><th class="num">Duration</th><th class="num">Distance</th><th class="num">Avg moving speed</th>
+      <th class="num">Max speed</th><th class="num">Idling</th><th class="num">Max coolant</th><th class="num">Max boost</th>
+    </tr></thead><tbody></tbody></table>
+    <div class="empty" id="trip-empty" hidden>No trips yet. Start the engine with the dashboard running and a trip is recorded automatically.</div>
+  </div>
+  <div id="trip-detail"></div>
+</section>
+
+<!-- ========================= HEALTH ========================= -->
+<section id="tab-health" hidden>
+  <div class="two">
+    <div class="card">
+      <h3>Quick health checks</h3>
+      <p class="muted" style="margin:4px 0 6px">Rules of thumb from live data. Not a substitute for a mechanic.</p>
+      <table id="checks"><tbody></tbody></table>
+    </div>
+    <div class="card">
+      <div class="row" style="margin:0 0 6px"><h3>Fault codes</h3>
+        <span style="margin-left:auto"></span>
+        <button class="btn" id="dtc-refresh">Re-read from car</button>
+      </div>
+      <div id="dtc-body" class="muted">Loading…</div>
+    </div>
+  </div>
+  <div class="two" style="margin-top:12px">
+    <div class="card"><h3>Freeze frame: the moment the fault was recorded</h3><div id="ff" class="muted" style="margin-top:6px">–</div></div>
+    <div class="card"><h3>Fault-code history (this dashboard)</h3><div id="dtc-hist" style="margin-top:6px"></div></div>
+  </div>
+  <div class="two" style="margin-top:12px">
+    <div class="card"><h3>Vehicle &amp; connection</h3><table id="vinfo" style="margin-top:6px"><tbody></tbody></table></div>
+    <div class="card"><h3>What your car reports over OBD</h3><ul class="pidlist" id="pids"></ul>
+      <p class="muted">Anything not listed isn't available through standard OBD on this car. ABS, airbags and the gearbox use their own modules that standard OBD can't read.</p></div>
+  </div>
+</section>
+
+<!-- ========================= USED CAR CHECK ========================= -->
+<section id="tab-usedcar" hidden>
+  <div class="print-only"><h2 id="uc-print-title">Used car check</h2></div>
+  <div class="card noprint">
+    <div class="uc-top">
+      <div>
+        <h2>Used car check</h2>
+        <div class="ink2">Reads what the car's engine computer knows (fault codes, check-engine light history, its own self-tests,
+          battery) and then runs a 60-second idle test. Takes about 1.5 minutes. Nothing in the car is changed.</div>
+        <ul>
+          <li>Ignition ON. The engine can be off: the check tests the battery first, then asks you to start it.</li>
+          <li>Car parked with the handbrake on, AC off, feet off the pedals during the idle test.</li>
+          <li>Ask the owner before you plug a scanner into their car.</li>
+        </ul>
+      </div>
+      <div class="uc-actions">
+        <button class="btn primary" id="uc-start">Start check</button>
+        <button class="btn" id="uc-print" disabled>Print / save as PDF</button>
+      </div>
+    </div>
+    <div id="uc-prog" hidden><div class="bar"><i id="uc-bar"></i></div><div class="uc-step" id="uc-step"></div></div>
+    <div class="banner" id="uc-err" hidden style="margin:12px 0 0"></div>
+  </div>
+  <div id="uc-report"></div>
+  <div class="two" style="margin-top:12px">
+    <div class="card">
+      <h3>Check by hand (the scanner can't see these)</h3>
+      <p class="muted" style="margin:4px 0 6px">Ticks are saved in this browser and printed with the report.</p>
+      <div id="uc-list"></div>
+    </div>
+    <div class="card noprint">
+      <h3>Ask Claude Code about this car</h3>
+      <p class="muted" style="margin:4px 0 6px">In Claude Code, in this project folder (with the dashboard running), try:</p>
+      <div class="prompt">Run the used car check and explain every finding in simple words.</div>
+      <div class="prompt">What should I ask the seller about these results?</div>
+      <div class="prompt">Explain the fault codes for a [make, model, year]. How serious are they, and what could fixing them cost?</div>
+      <p class="muted">Claude can only read the car. It can't clear codes or change anything.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) k === 'class' ? e.className = v : k === 'text' ? e.textContent = v : e.setAttribute(k, v);
+  for (const k of kids) e.append(k); return e; };
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+const DEC = { rpm: 0, speed: 0, load: 0, throttle: 0, pedal: 0, pedal2: 0, boost: 2, maf: 1, rail: 0, coolant: 0, iat: 0, oil_temp: 0, fuel_level: 0, stft: 0, ltft: 0, egr_cmd: 0, egr_err: 0, voltage: 1 };
+const fmt = (k, v) => v == null || Number.isNaN(v) ? '–' : (Number(v) + 0).toLocaleString('en-IN', { maximumFractionDigits: DEC[k] ?? 1, minimumFractionDigits: DEC[k] ?? 0 });
+const dur = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+  return h ? `${h} h ${m} min` : m ? `${m} min` : `${s} s`; };
+const STATUS = { good: ['✓', 'Good'], warning: ['!', 'Check'], serious: ['▲', 'Problem'], critical: ['✕', 'Urgent'], info: ['i', 'Info'], unknown: ['?', 'No data'] };
+const statusEl = st => { const [ic, label] = STATUS[st] || STATUS.unknown;
+  return el('span', { class: `status st-${st}` }, el('span', { class: 'ic', text: ic }), label); };
+
+/* ------------------------------------------------------------------ chart */
+// Line chart: one shared y-axis, 2px lines, hover crosshair + tooltip. series: [{name, color, key, data:[[x,y]...]}]
+function lineChart(box, { series, lo, hi, unit, height = 120, xFmt, tipX, decimals = 1 }) {
+  const W = Math.max(200, box.clientWidth), H = height, L = 40, R = 8, T = 6, B = 18;
+  let ymin = lo, ymax = hi;
+  for (const s of series) for (const [, y] of s.data) if (y != null) { ymin = Math.min(ymin, y); ymax = Math.max(ymax, y); }
+  const ticks = niceTicks(ymin, ymax, 3); ymin = ticks[0]; ymax = ticks[ticks.length - 1];
+  const xs = series[0].data.map(d => d[0]);
+  const x0 = xs[0] ?? 0, x1 = xs[xs.length - 1] ?? 1;
+  const sx = x => L + (W - L - R) * ((x - x0) / ((x1 - x0) || 1));
+  const sy = y => T + (H - T - B) * (1 - (y - ymin) / ((ymax - ymin) || 1));
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+  const add = (tag, a) => { const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); svg.append(n); return n; };
+  for (const t of ticks) {
+    add('line', { x1: L, x2: W - R, y1: sy(t), y2: sy(t), stroke: t === 0 && ymin < 0 ? css('--axis') : css('--grid'), 'stroke-width': 1 });
+    add('text', { x: L - 6, y: sy(t) + 4, 'text-anchor': 'end' }).textContent = fmtTick(t);
+  }
+  if (xs.length > 1) for (const f of [0, 0.5, 1]) {
+    const xv = x0 + (x1 - x0) * f;
+    add('text', { x: sx(xv), y: H - 3, 'text-anchor': f === 0 ? 'start' : f === 1 ? 'end' : 'middle' }).textContent = xFmt(xv);
+  }
+  for (const s of series) {
+    let d = '', pen = false;
+    for (const [x, y] of s.data) { if (y == null) { pen = false; continue; } d += `${pen ? 'L' : 'M'}${sx(x).toFixed(1)},${sy(y).toFixed(1)}`; pen = true; }
+    add('path', { d, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+  }
+  if (!xs.length) add('text', { x: W / 2, y: H / 2, 'text-anchor': 'middle' }).textContent = 'Waiting for data…';
+  const cross = add('line', { y1: T, y2: H - B, stroke: css('--axis'), 'stroke-width': 1, visibility: 'hidden' });
+  const dots = series.map(s => add('circle', { r: 4, fill: s.color, stroke: css('--surface'), 'stroke-width': 2, visibility: 'hidden' }));
+  const hit = add('rect', { x: L, y: 0, width: W - L - R, height: H, fill: 'transparent' });
+  box.replaceChildren(svg);
+  const tip = el('div', { class: 'tip' }); box.append(tip);
+  hit.addEventListener('mousemove', ev => {
+    if (!xs.length) return;
+    const r = svg.getBoundingClientRect(), mx = (ev.clientX - r.left) * W / r.width;
+    const target = x0 + (mx - L) / (W - L - R) * (x1 - x0);
+    let i = xs.findIndex(x => x >= target); if (i < 0) i = xs.length - 1;
+    if (i > 0 && target - xs[i - 1] < xs[i] - target) i--;
+    const px = sx(xs[i]);
+    cross.setAttribute('x1', px); cross.setAttribute('x2', px); cross.setAttribute('visibility', 'visible');
+    tip.replaceChildren(el('div', { class: 'muted', text: tipX(xs[i]) }));
+    series.forEach((s, j) => { const y = s.data[i]?.[1];
+      if (y == null) { dots[j].setAttribute('visibility', 'hidden'); return; }
+      dots[j].setAttribute('cx', px); dots[j].setAttribute('cy', sy(y)); dots[j].setAttribute('visibility', 'visible');
+      tip.append(el('div', {}, series.length > 1 ? `${s.name}: ` : '', el('b', { text: `${fmt(s.key, y)} ${unit}` }))); });
+    tip.style.display = 'block';
+    const tx = px * r.width / W; tip.style.left = `${Math.min(r.width - tip.offsetWidth, Math.max(0, tx + 10))}px`; tip.style.top = '0px';
+  });
+  hit.addEventListener('mouseleave', () => { tip.style.display = 'none'; cross.setAttribute('visibility', 'hidden'); dots.forEach(d => d.setAttribute('visibility', 'hidden')); });
+}
+function niceTicks(a, b, n) {
+  if (a === b) { a -= 1; b += 1; }
+  const raw = (b - a) / n, mag = 10 ** Math.floor(Math.log10(raw)), f = raw / mag;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * mag;
+  const out = []; for (let t = Math.floor(a / step) * step; t <= b + step * 0.999; t += step) { out.push(+t.toFixed(10)); if (t >= b) break; }
+  return out;
+}
+const fmtTick = t => Math.abs(t) >= 1000 ? `${t / 1000}k` : `${+t.toFixed(2)}`;
+
+/* ------------------------------------------------------------------ state */
+let STATUS_DATA = null, SENSORS = [], HIST = [], WINDOW = 300, lastDraw = 0;
+const TILE_DEFS = () => {
+  const byKey = Object.fromEntries(SENSORS.map(s => [s.key, s]));
+  const tiles = [];
+  for (const s of SENSORS) {
+    if (s.hidden || s.key === 'iat') continue;
+    if (s.key === 'coolant') {
+      tiles.push({ id: 'temps', name: 'Temperatures', unit: '°C', lo: 0, hi: 110, keys: ['coolant', byKey.iat ? 'iat' : null].filter(Boolean),
+        typical: s.typical, learn: s.learn + (byKey.iat ? '\n\nIntake air: ' + byKey.iat.learn : '') });
+    } else tiles.push({ id: s.key, name: s.name, unit: s.unit, lo: s.lo, hi: s.hi, keys: [s.key], typical: s.typical, learn: s.learn });
+  }
+  return tiles;
+};
+const LABEL = { coolant: 'Coolant', iat: 'Intake air', stft: 'Short-term', ltft: 'Long-term' };
+
+function buildTiles() {
+  const root = $('#tiles'); root.replaceChildren();
+  for (const t of TILE_DEFS()) {
+    const vals = el('div', { class: 'mid', id: `v-${t.id}` }, '–');
+    const learn = el('p', { class: 'learn', hidden: '' }); learn.style.whiteSpace = 'pre-line'; learn.textContent = t.learn;
+    const btn = el('button', { class: 'info-btn', title: 'What is this?', text: 'i' });
+    btn.onclick = () => learn.hidden = !learn.hidden;
+    const card = el('div', { class: 'card tile', id: `t-${t.id}` },
+      el('h3', {}, t.name, btn), vals, el('div', { class: 'muted', text: t.typical }), learn,
+      el('div', { class: 'chart', id: `c-${t.id}` }));
+    if (t.keys.length > 1) card.append(el('div', { class: 'legend' }, ...t.keys.map((k, i) =>
+      el('span', {}, el('i', { style: `background:var(--s${i + 1})` }), LABEL[k] || k))));
+    t.el = card; root.append(card);
+  }
+}
+
+function drawLive() {
+  const now = Date.now() / 1000, cut = now - WINDOW;
+  const pts = HIST.filter(h => h.ts >= cut);
+  const ago = x => { const s = Math.round(now - x); return s <= 1 ? 'now' : s < 60 ? `-${s}s` : `-${Math.round(s / 60)} min`; };
+  const clock = x => new Date(x * 1000).toLocaleTimeString();
+  for (const t of TILE_DEFS()) {
+    const box = $(`#c-${t.id}`); if (!box) continue;
+    lineChart(box, { series: t.keys.map((k, i) => ({ key: k, name: LABEL[k] || k, color: css(`--s${i + 1}`), data: pts.map(h => [h.ts, h[k] ?? null]) })),
+      lo: t.lo, hi: t.hi, unit: t.unit, xFmt: ago, tipX: clock });
+  }
+}
+
+function renderLive(s) {
+  const L = s.latest || {};
+  $('#h-speed').firstChild.textContent = fmt('speed', L.speed);
+  $('#h-rpm').firstChild.textContent = fmt('rpm', L.rpm);
+  for (const t of TILE_DEFS()) {
+    const v = $(`#v-${t.id}`); if (!v) continue;
+    v.replaceChildren(...t.keys.flatMap((k, i) => [i ? el('span', { class: 'muted', text: '  /  ' }) : '', fmt(k, L[k]), el('small', { text: t.unit })]));
+  }
+  if (s.trip) {
+    const T = s.trip, secs = T.last_ts - T.start_ts;
+    $('#h-trip').replaceChildren(fmt('maf', T.distance_km), el('small', { text: 'km' }));
+    $('#h-trip2').textContent = `${dur(secs)} · idling ${secs ? Math.round(100 * T.idle_s / secs) : 0}% · trip #${T.id}`;
+  } else { $('#h-trip').textContent = '–'; $('#h-trip2').textContent = 'Starts when the engine runs'; }
+  $('#h-mil').replaceChildren(s.mil_on == null ? '–' : statusEl(s.mil_on ? 'serious' : s.dtc_count ? 'warning' : 'good'));
+  $('#h-mil2').textContent = s.mil_on == null ? '' : s.mil_on ? 'Light is ON' : `Light off · ${s.dtc_count || 0} stored code(s)`;
+}
+
+function renderHeader(s) {
+  const conn = $('#conn'), dot = $('.dot', conn);
+  const [txt, col] = s.status === 'connected' ? (s.car_awake ? ['Connected · live', '--good'] : ['Adapter connected · car asleep', '--warning'])
+    : s.status === 'connecting' ? ['Connecting…', '--warning'] : ['Not connected', '--critical'];
+  dot.style.background = `var(${col})`; conn.lastChild.textContent = txt;
+  $('#simbadge').hidden = !s.simulated;
+  const name = s.car_name || 'My car';
+  if ($('#title').textContent !== name) { $('#title').textContent = name; document.title = `${name} · dashboard`; }
+  const i = s.info || {};
+  $('#sub').textContent = [i.adapter, i.protocol_name, s.latest?.voltage != null ? `Battery ${fmt('voltage', s.latest.voltage)} V` : null].filter(Boolean).join(' · ') || 'Connecting…';
+  renderBleButton();
+  const b = $('#sleepbanner');
+  if (s.transport === 'ble' && !s.bridge?.ble) { b.hidden = false; b.textContent = !navigator.bluetooth
+      ? 'This browser can\'t use Bluetooth. Open http://127.0.0.1:8000 in Google Chrome.'
+      : BLE.state === 'reconnecting' ? 'Scanner Bluetooth dropped. Reconnecting… (if this keeps failing, click Connect scanner)'
+      : 'Turn the ignition ON with the scanner plugged in, then click "Connect scanner" (top right) and choose your scanner (often called OBD BLE or OBDII). Keep this Chrome tab open.'; }
+  else if (s.status !== 'connected') { b.hidden = false; b.textContent = `Can't reach the car: ${s.error || 'connecting'}. Check that the scanner is plugged in, its light is on, the ignition is ON, and Bluetooth is on. Retrying every few seconds.`; }
+  else if (!s.car_awake) { b.hidden = false; b.textContent = 'The scanner is connected but the car isn\'t answering. Turn the ignition ON (or start the engine).'; }
+  else b.hidden = true;
+}
+
+/* ------------------------------------------------------------------ Bluetooth LE bridge
+   macOS only lets proper apps use Bluetooth LE, so this page (Chrome's Web Bluetooth) connects to the
+   scanner's "OBD BLE" side and relays ELM327 commands for the server over a WebSocket. */
+const BLE_SERVICES = [0xfff0, 0xffe0, 0x18f0, 0xae30, 0xffb0, 'e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
+const BLE = { device: null, rx: null, tx: null, buf: '', pending: null, ws: null, busy: Promise.resolve(), state: 'idle' };
+const bleDec = new TextDecoder('iso-8859-1'), bleEnc = new TextEncoder();
+
+function bleSetState(state) { BLE.state = state; renderBleButton(); bleSendStatus(); }
+function renderBleButton() {
+  const b = $('#blebtn'), all = $('#bleall');
+  const show = STATUS_DATA?.transport === 'ble';
+  b.hidden = !show; all.hidden = !show || BLE.state === 'connected';
+  b.textContent = { connected: `Scanner: ${BLE.device?.name || 'connected'} ✓`, connecting: 'Connecting to scanner…',
+    reconnecting: 'Reconnecting… (click to pick again)', idle: 'Connect scanner' }[BLE.state];
+  b.disabled = BLE.state === 'connecting';
+}
+async function bleChoose(all = false) {
+  if (!navigator.bluetooth) { alert('This browser can\'t use Bluetooth. Open the dashboard in Google Chrome.'); return; }
+  try {
+    bleSetState('connecting');
+    const prefixes = ['OBD', 'V-LINK', 'IOS-Vlink', 'Android-Vlink', 'VEEPEAK', 'vLinker', 'ELM', 'Vgate'];
+    const device = await navigator.bluetooth.requestDevice(all ? { acceptAllDevices: true, optionalServices: BLE_SERVICES }
+      : { filters: prefixes.map(namePrefix => ({ namePrefix })), optionalServices: BLE_SERVICES });
+    await bleUse(device);
+  } catch (e) {
+    bleSetState('idle');
+    if (e.name !== 'NotFoundError') alert('Couldn\'t connect to the scanner: ' + e.message);
+  }
+}
+async function bleUse(device) {
+  BLE.device = device;
+  device.ongattserverdisconnected = onBleDrop;
+  bleSetState('connecting');
+  const server = await device.gatt.connect();
+  let rx = null, tx = null;
+  for (const svc of await server.getPrimaryServices()) {
+    let chars; try { chars = await svc.getCharacteristics(); } catch { continue; }
+    const r = chars.find(c => c.properties.notify || c.properties.indicate);
+    const t = chars.find(c => c.properties.writeWithoutResponse || c.properties.write);
+    if (r && t) { rx = r; tx = t; break; }
+  }
+  if (!rx) throw new Error('No serial data channel found on this device. Pick "OBD BLE".');
+  await rx.startNotifications();
+  rx.oncharacteristicvaluechanged = e => { BLE.buf += bleDec.decode(e.target.value); blePrompt(); };
+  BLE.rx = rx; BLE.tx = tx;
+  bleSetState('connected');
+  bleOpenSocket();
+}
+function blePrompt() {
+  if (BLE.pending && BLE.buf.includes('>')) {
+    const text = BLE.buf.slice(0, BLE.buf.indexOf('>')); BLE.buf = '';
+    const done = BLE.pending; BLE.pending = null; done(text);
+  }
+}
+async function bleRun(msg) {
+  if (!BLE.tx) return { id: msg.id, error: 'not connected' };
+  BLE.buf = '';
+  const reply = new Promise(res => {
+    BLE.pending = res;
+    setTimeout(() => { if (BLE.pending === res) { BLE.pending = null; res(null); } }, msg.timeout || 5000);
+  });
+  try {
+    const data = bleEnc.encode(msg.cmd + '\r');
+    if (BLE.tx.properties.writeWithoutResponse) await BLE.tx.writeValueWithoutResponse(data);
+    else await BLE.tx.writeValueWithResponse(data);
+  } catch (e) { BLE.pending = null; return { id: msg.id, error: e.message }; }
+  const text = await reply;
+  return text == null ? { id: msg.id, error: 'timeout', text: BLE.buf } : { id: msg.id, text };
+}
+function bleOpenSocket() {
+  if (BLE.ws && BLE.ws.readyState <= 1) { bleSendStatus(); return; }
+  const ws = new WebSocket(`ws://${location.host}/ws/bridge`); BLE.ws = ws;
+  ws.onopen = bleSendStatus;
+  ws.onmessage = ev => {
+    const msg = JSON.parse(ev.data);
+    BLE.busy = BLE.busy.then(() => bleRun(msg)).then(r => { if (ws.readyState === 1) ws.send(JSON.stringify(r)); }).catch(() => {});
+  };
+  ws.onclose = () => { if (BLE.ws === ws) BLE.ws = null; if (BLE.state === 'connected') setTimeout(bleOpenSocket, 2000); };
+}
+function bleSendStatus() {
+  if (BLE.ws?.readyState === 1) BLE.ws.send(JSON.stringify({ type: 'status', ble: BLE.state === 'connected', name: BLE.device?.name }));
+}
+async function onBleDrop() {
+  BLE.rx = BLE.tx = null;
+  if (BLE.pending) { const p = BLE.pending; BLE.pending = null; p(null); }
+  bleSetState('reconnecting');
+  const dev = BLE.device;
+  for (let i = 0; i < 200 && BLE.device === dev && BLE.state === 'reconnecting'; i++) {
+    await new Promise(r => setTimeout(r, 3000));
+    try { await bleUse(dev); return; } catch { if (BLE.device === dev) BLE.state = 'reconnecting'; }
+  }
+}
+async function bleAutoReconnect() {
+  // Chrome remembers scanners you've picked before; reconnect without the chooser when it can.
+  if (STATUS_DATA?.transport !== 'ble' || !navigator.bluetooth?.getDevices) return;
+  try {
+    const d = (await navigator.bluetooth.getDevices()).find(x => /obd|link|elm|vgate|veepeak/i.test(x.name || ''));
+    if (d) await bleUse(d);
+  } catch { bleSetState('idle'); }
+}
+$('#blebtn').onclick = () => bleChoose(false);
+$('#bleall').onclick = () => bleChoose(true);
+
+/* ------------------------------------------------------------------ trips */
+let SEL_TRIP = null;
+async function loadTrips() {
+  const trips = await (await fetch('/api/trips')).json();
+  const tb = $('#trip-table tbody'); tb.replaceChildren();
+  $('#trip-empty').hidden = trips.length > 0;
+  for (const t of trips) {
+    const secs = (t.end_ts ?? Date.now() / 1000) - t.start_ts;
+    const avg = t.moving_s > 0 ? t.distance_km / (t.moving_s / 3600) : null;
+    const tr = el('tr', { class: 'click' + (t.id === SEL_TRIP ? ' sel' : '') },
+      el('td', { text: new Date(t.start_ts * 1000).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) + (t.end_ts ? '' : '  (in progress)') }),
+      el('td', { class: 'num', text: dur(secs) }), el('td', { class: 'num', text: `${fmt('maf', t.distance_km)} km` }),
+      el('td', { class: 'num', text: avg ? `${fmt('speed', avg)} km/h` : '–' }), el('td', { class: 'num', text: `${fmt('speed', t.max_speed)} km/h` }),
+      el('td', { class: 'num', text: secs > 0 ? `${Math.round(100 * t.idle_s / secs)}%` : '–' }),
+      el('td', { class: 'num', text: `${fmt('coolant', t.max_coolant)} °C` }), el('td', { class: 'num', text: `${fmt('boost', t.max_boost)} bar` }));
+    tr.onclick = () => { SEL_TRIP = t.id; loadTrips(); showTrip(t.id); };
+    tb.append(tr);
+  }
+  if (!SEL_TRIP && trips.length) { SEL_TRIP = trips[0].id; tb.firstChild.classList.add('sel'); showTrip(SEL_TRIP); }
+}
+async function showTrip(id) {
+  const { trip: t, samples } = await (await fetch(`/api/trips/${id}`)).json();
+  const root = $('#trip-detail'); root.replaceChildren();
+  const secs = (t.end_ts ?? samples.at(-1)?.ts ?? t.start_ts) - t.start_ts;
+  const stat = (label, v, u) => el('div', { class: 'card' }, el('h3', { text: label }), el('div', { class: 'mid' }, v, el('small', { text: u })));
+  root.append(el('div', { class: 'hero' },
+    stat('Distance', fmt('maf', t.distance_km), 'km'), stat('Duration', dur(secs), ''),
+    stat('Max speed', fmt('speed', t.max_speed), 'km/h'), stat('Max rpm', fmt('rpm', t.max_rpm), 'rpm'),
+    stat('Idling', secs ? Math.round(100 * t.idle_s / secs) : 0, '% of time'),
+    stat('Coolant', `${fmt('coolant', t.start_coolant)} → ${fmt('coolant', t.max_coolant)}`, '°C')));
+  const grid = el('div', { class: 'grid' }); root.append(grid);
+  const t0 = t.start_ts, mins = x => `${Math.floor((x - t0) / 60)} min`, clock = x => new Date(x * 1000).toLocaleTimeString();
+  const charts = [['Vehicle speed', ['speed'], 'km/h', 0, 120], ['Engine speed', ['rpm'], 'rpm', 0, 4000], ['Manifold pressure (boost)', ['boost'], 'bar', 0, 1.2],
+    ['Fuel rail pressure', ['rail'], 'bar', 0, 1600], ['Air flow (MAF)', ['maf'], 'g/s', 0, 60], ['Temperatures', ['coolant', 'iat'], '°C', 0, 100],
+    ['Accelerator pedal', ['pedal'], '%', 0, 100], ['Throttle position', ['throttle'], '%', 0, 100], ['Engine load', ['load'], '%', 0, 100],
+    ['Fuel trims', ['stft', 'ltft'], '%', -10, 10], ['EGR valve (commanded)', ['egr_cmd'], '%', 0, 100]];
+  for (const [name, keys, unit, lo, hi] of charts) {
+    if (!keys.some(k => samples.some(s => s[k] != null))) continue;
+    const box = el('div', { class: 'chart' });
+    const card = el('div', { class: 'card' }, el('h3', { text: name }), box);
+    if (keys.length > 1) card.append(el('div', { class: 'legend' }, ...keys.map((k, i) => el('span', {}, el('i', { style: `background:var(--s${i + 1})` }), LABEL[k] || k))));
+    grid.append(card);
+    requestAnimationFrame(() => lineChart(box, { series: keys.map((k, i) => ({ key: k, name: LABEL[k] || k, color: css(`--s${i + 1}`), data: samples.map(s => [s.ts, s[k]]) })),
+      lo, hi, unit, height: 150, xFmt: mins, tipX: x => `${clock(x)} · ${mins(x)} in` }));
+  }
+}
+
+/* ------------------------------------------------------------------ health */
+const NAMES = () => Object.fromEntries(SENSORS.map(s => [s.key, s]));
+async function loadHealth(refresh = false) {
+  const checks = await (await fetch('/api/health')).json();
+  $('#checks tbody').replaceChildren(...checks.map(c => el('tr', {},
+    el('td', {}, statusEl(c.status)), el('td', {}, el('div', { text: c.check, style: 'font-weight:600' }), el('div', { class: 'muted', text: c.detail })),
+    el('td', { class: 'num ink2', text: c.value ?? '' }))));
+  const r = await fetch('/api/dtc' + (refresh ? '?refresh=true' : ''));
+  const body = $('#dtc-body');
+  if (!r.ok) { body.textContent = (await r.json()).detail || 'Could not read codes.'; }
+  else {
+    const d = await r.json(); body.replaceChildren();
+    body.append(el('p', { style: 'margin:4px 0 10px' }, statusEl(d.mil_on ? 'serious' : (d.stored.length + d.pending.length + d.permanent.length) ? 'warning' : 'good'),
+      el('span', { class: 'ink2', text: `  Check-engine light ${d.mil_on ? 'ON' : 'off'} · read ${new Date(d.read_at * 1000).toLocaleTimeString()}` + (d.km_with_mil_on ? ` · ${d.km_with_mil_on} km driven with light on` : '') })));
+    const rows = [];
+    for (const [kind, label, expl] of [['stored', 'Stored', 'confirmed fault, saved in memory'], ['pending', 'Pending', 'seen once, not yet confirmed'], ['permanent', 'Permanent', 'cannot be cleared; the car clears it once the fault is fixed and it re-tests']])
+      for (const c of d[kind]) rows.push(el('tr', {}, el('td', { class: 'code', text: c.code }), el('td', {}, c.description, el('div', { class: 'muted', text: `${label}: ${expl}` }))));
+    body.append(rows.length ? el('table', {}, el('tbody', {}, ...rows)) : el('div', { class: 'muted', text: 'No fault codes stored. 🎉' }));
+    const ff = $('#ff');
+    if (d.freeze_frame) {
+      const N = NAMES();
+      ff.replaceChildren(el('p', { class: 'ink2', style: 'margin:0 0 6px' }, 'Snapshot saved when ', el('span', { class: 'code', text: d.freeze_frame.triggered_by }), ' was set: what the engine was doing at that moment.'),
+        el('table', {}, el('tbody', {}, ...Object.entries(d.freeze_frame.values).map(([k, v]) => el('tr', {}, el('td', { text: N[k]?.name || k }), el('td', { class: 'num', text: `${fmt(k, v)} ${N[k]?.unit || ''}` }))))));
+    } else ff.textContent = 'No freeze frame stored.';
+  }
+  const hist = await (await fetch('/api/dtc/history')).json();
+  $('#dtc-hist').replaceChildren(hist.length ? el('table', {}, el('tbody', {}, ...hist.slice(0, 30).map(h => el('tr', {},
+    el('td', { class: 'muted', text: new Date(h.ts * 1000).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) }),
+    el('td', { text: h.kind }), el('td', { class: 'code', text: h.code || '–' }))))) : el('div', { class: 'muted', text: 'Nothing yet.' }));
+  const s = STATUS_DATA || {}, i = s.info || {};
+  $('#vinfo tbody').replaceChildren(...[['VIN', i.vin ? i.vin + (i.vin_complete === false ? ' (partial)' : '') : '–'], ['Adapter', i.adapter], ['Protocol', i.protocol_name],
+    ['Outside air pressure', s.baro_kpa ? `${s.baro_kpa} kPa (measured, engine off)` : s.baro_est_kpa ? `${s.baro_est_kpa} kPa (estimated at idle)` : '101.3 kPa (assumed until measured)'],
+    ['Data file', s.db]].map(([k, v]) => el('tr', {}, el('td', { class: 'muted', text: k }), el('td', { text: v ?? '–' }))));
+  $('#pids').replaceChildren(...Object.entries(s.supported_pid_names || {}).filter(([, n]) => n !== 'Other').sort((a, b) => a[1].localeCompare(b[1])).map(([p, n]) => el('li', { text: `${n} (PID ${p})` })));
+}
+$('#dtc-refresh').onclick = () => loadHealth(true);
+
+/* ------------------------------------------------------------------ used-car check */
+const CHECKLIST = [
+  'Service history: bills or service book that match the km on the odometer',
+  'RC, insurance and PUC are valid, and the seller\'s name matches the RC',
+  'Chassis number on the RC matches the car (and the VIN in this report, if shown)',
+  'Odometer looks believable: wear on pedals, steering wheel and seats matches the km',
+  'Tyres: enough tread, even wear, and a usable spare',
+  'Body: paint colour matches, panel gaps are even, no rust underneath or in the door bottoms',
+  'No oil or coolant leaks under the car or around the engine',
+  'No signs of flood damage: damp smell, silt or rust under the seats and carpets',
+  'Cold start: starts easily, no heavy smoke from the exhaust',
+  'Test drive: brakes, clutch and gear changes, steering doesn\'t pull, AC, lights and windows all work',
+  'A trusted mechanic has inspected the car before you pay',
+];
+const ucTicks = () => JSON.parse(localStorage.getItem('uc-ticks') || '[]');
+function renderChecklist() {
+  const ticks = ucTicks();
+  $('#uc-list').replaceChildren(...CHECKLIST.map((t, i) => {
+    const cb = el('input', { type: 'checkbox' }); cb.checked = ticks.includes(i);
+    cb.onchange = () => { const s = new Set(ucTicks()); cb.checked ? s.add(i) : s.delete(i); localStorage.setItem('uc-ticks', JSON.stringify([...s])); };
+    return el('label', { class: 'check' }, cb, el('span', { text: t }));
+  }));
+}
+let ucTimer = null;
+async function loadUsedCar() {
+  const st = await (await fetch('/api/usedcar')).json();
+  const running = st.running;
+  $('#uc-start').disabled = running; $('#uc-start').textContent = running ? 'Checking…' : st.result ? 'Run the check again' : 'Start check';
+  $('#uc-prog').hidden = !running;
+  $('#uc-bar').style.width = `${st.progress || 0}%`;
+  $('#uc-step').textContent = st.step || '';
+  $('#uc-step').classList.toggle('ask', /start the engine/i.test(st.step || ''));
+  $('#uc-err').hidden = !st.error; $('#uc-err').textContent = st.error || '';
+  $('#uc-print').disabled = !st.result;
+  renderReport(st.result);
+  clearTimeout(ucTimer);
+  if (running && !$('#tab-usedcar').hidden) ucTimer = setTimeout(loadUsedCar, 1000);
+}
+function renderReport(r) {
+  const root = $('#uc-report');
+  if (!r) { root.replaceChildren(el('div', { class: 'empty', text: 'No report yet. Plug the scanner into the car, turn the ignition ON, connect, and press Start check.' })); return; }
+  const when = new Date(r.finished_at * 1000).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+  $('#uc-print-title').textContent = `Used car check · ${STATUS_DATA?.car_name || ''} · ${when}`;
+  const LBL = { good: 'Good', info: 'Info', warning: 'Check', serious: 'Problem', unknown: 'Not tested' };
+  const counts = el('div', { class: 'counts' }, el('b', { text: `Report from ${when}` }),
+    ...['serious', 'warning', 'good', 'info', 'unknown'].filter(k => r.counts[k]).map(k => el('span', { class: 'pill' }, statusEl(k), ` × ${r.counts[k]}`)),
+    r.simulated ? el('span', { class: 'pill badge-sim', text: 'SIMULATED CAR' }) : '');
+  const items = el('div', { class: 'grid' }, ...r.items.map(i => el('div', { class: `card uc-item st-${i.status}` },
+    el('div', { class: 'top', style: 'display:flex;justify-content:space-between;gap:8px' }, el('h3', { text: i.title }), statusEl(i.status)),
+    el('div', { class: 'val', text: i.value ?? '–' }), el('p', { text: i.detail }))));
+  const codes = el('div', { class: 'card' }, el('h3', { text: 'Fault codes found' }),
+    r.codes.length ? el('table', { style: 'margin-top:6px' }, el('tbody', {}, ...r.codes.map(c => el('tr', {},
+      el('td', { class: 'code', text: c.code }), el('td', {}, c.description, el('div', { class: 'muted', text: { stored: 'Stored: confirmed fault, saved in memory', pending: 'Pending: seen once, not yet confirmed', permanent: 'Permanent: only the car can clear it, once it re-tests OK' }[c.kind] }))))))
+      : el('p', { class: 'muted', text: 'None.' }));
+  const facts = [['VIN reported by the car', r.vin || 'Not shared by this car (compare the chassis number on the RC by eye)'],
+    ['Engine type (from the car)', r.engine || '–'], ['Readings this car shares', `${r.supported_count} standard OBD readings`]];
+  const limits = el('div', { class: 'card' }, el('h3', { text: 'What this check can\'t see' }),
+    el('ul', { class: 'pidlist', style: 'columns:1' }, ...r.not_visible.map(t => el('li', { text: t }))),
+    r.not_shared.length ? el('p', { class: 'muted', text: `This car also doesn't share: ${r.not_shared.join(', ').toLowerCase()}.` }) : '',
+    el('table', { style: 'margin-top:8px' }, el('tbody', {}, ...facts.map(([k, v]) => el('tr', {}, el('td', { class: 'muted', text: k }), el('td', { text: v }))))),
+    el('p', { class: 'muted', text: 'Codes and readings are clues, not a verdict. Have a mechanic inspect the car before you pay.' }));
+  root.replaceChildren(counts, items, el('div', { class: 'two', style: 'margin-top:12px' }, codes, limits));
+}
+$('#uc-start').onclick = async () => {
+  const r = await fetch('/api/usedcar/start', { method: 'POST' });
+  if (!r.ok) { $('#uc-err').hidden = false; $('#uc-err').textContent = (await r.json()).detail; return; }
+  loadUsedCar();
+};
+$('#uc-print').onclick = () => window.print();
+
+/* ------------------------------------------------------------------ wiring */
+for (const b of document.querySelectorAll('nav button')) b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== `tab-${b.dataset.tab}`);
+  if (b.dataset.tab === 'trips') loadTrips(); if (b.dataset.tab === 'health') loadHealth(); if (b.dataset.tab === 'live') drawLive();
+  if (b.dataset.tab === 'usedcar') { renderChecklist(); loadUsedCar(); }
+};
+for (const b of document.querySelectorAll('#win button')) b.onclick = () => {
+  WINDOW = +b.dataset.s; document.querySelectorAll('#win button').forEach(x => x.classList.toggle('on', x === b)); drawLive(); };
+window.addEventListener('resize', () => drawLive());
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => drawLive());
+
+async function init() {
+  STATUS_DATA = await (await fetch('/api/status')).json();
+  SENSORS = STATUS_DATA.sensors; buildTiles(); renderHeader(STATUS_DATA); renderLive(STATUS_DATA);
+  HIST = await (await fetch('/api/history?seconds=900')).json(); drawLive();
+  renderBleButton(); bleAutoReconnect();
+  const startTab = location.hash.slice(1);   // e.g. http://127.0.0.1:8000/#usedcar
+  if (startTab) document.querySelector(`nav button[data-tab="${startTab}"]`)?.click();
+  const es = new EventSource('/api/stream');
+  es.onmessage = ev => {
+    const s = JSON.parse(ev.data);
+    const sensorsChanged = JSON.stringify(s.supported_pids) !== JSON.stringify(STATUS_DATA.supported_pids);
+    Object.assign(STATUS_DATA, s);
+    if (sensorsChanged) fetch('/api/status').then(r => r.json()).then(d => { STATUS_DATA = d; SENSORS = d.sensors; buildTiles(); drawLive(); });
+    renderHeader(s);
+    if (s.car_awake && s.latest_ts && (!HIST.length || HIST.at(-1).ts < s.latest_ts)) {
+      HIST.push({ ts: s.latest_ts, ...s.latest }); if (HIST.length > 2000) HIST.splice(0, HIST.length - 2000); }
+    renderLive(s);
+    if (!$('#tab-live').hidden && Date.now() - lastDraw > 1000) { lastDraw = Date.now(); drawLive(); }
+  };
+  es.onerror = () => { $('#conn').lastChild.textContent = 'Dashboard server stopped'; $('.dot').style.background = 'var(--critical)'; };
+}
+init();
+</script>
+</body>
+</html>
