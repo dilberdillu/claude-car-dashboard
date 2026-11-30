@@ -166,7 +166,8 @@ class UsedCarCheck:
                            {"good": "Healthy resting voltage.",
                             "warning": "A little low: the battery may be weak or not fully charged.",
                             "serious": "Low: the battery may struggle to start the engine."}[st]
-                           + " Measured at the OBD port, which can read slightly lower than at the battery.")
+                           + " Measured at the OBD port, which can read slightly lower than at the battery. Most accurate "
+                           "when the car has been off for a while: right after a drive it reads a little high.")
                 add(*battery)
         else:
             add("battery", "Battery (engine off)", "unknown", None,
@@ -174,6 +175,7 @@ class UsedCarCheck:
                 "(ignition still ON) and run the check again; it will ask you to start the engine afterwards.")
 
         # 5. idle test ----------------------------------------------------------------------
+        self.started_in_check = rpm_now < 300
         if rpm_now < 300:
             self._step("Start the engine now (car parked, AC off, feet off the pedals)", 30)
             t_end = time.time() + WAIT_FOR_ENGINE_S
@@ -190,7 +192,7 @@ class UsedCarCheck:
                 self._step(f"Idle test: {IDLE_SECONDS - int(time.time() - t0)} s left (don't touch the pedals)",
                            40 + 55 * (time.time() - t0) / IDLE_SECONDS)
                 time.sleep(1)
-            self._idle_items(lg.recent(IDLE_SECONDS + 2), t0, add, battery)
+            self._idle_items(lg.recent(IDLE_SECONDS + 25), t0, add, battery)
 
         # 6. what the car shares ---------------------------------------------------------------
         sup = lg.supported
@@ -243,11 +245,27 @@ class UsedCarCheck:
             else:
                 add("temp", "Engine temperature", "good" if mx >= 70 else "info", f"{mx:.0f} °C",
                     "Normal operating temperature." if mx >= 70 else "Still warming up during the test.")
-        volts = [h["voltage"] for h in pts if h.get("voltage") is not None]
+        # charging: from just after the engine started (the settle time before t0) to the end of the test
+        running = [h for h in hist if (h.get("rpm") or 0) > 300 and h.get("voltage") is not None]
+        volts = [h["voltage"] for h in running]
         if volts:
-            v = statistics.median(volts)
-            ok = 13.2 <= v <= 14.9
-            add("charging", "Charging (engine running)", "good" if ok else "warning", f"{v:.1f} V",
-                "The alternator is charging the battery normally." if ok else
-                "Outside the usual 13.2–14.9 V. Some newer cars with 'smart' charging run lower at times, "
-                "but ask a mechanic to check the battery and alternator.")
+            v, peak = statistics.median(volts), max(volts)
+            if 13.2 <= v <= 14.9:
+                add("charging", "Charging (engine running)", "good", f"{v:.1f} V", "The alternator is charging the battery normally.")
+            elif v > 14.9:
+                add("charging", "Charging (engine running)", "warning", f"{v:.1f} V",
+                    "Higher than the usual 13.2–14.9 V: ask a mechanic to check the charging system.")
+            elif peak >= 13.5:
+                add("charging", "Charging (engine running)", "info", f"{v:.1f} V (peak {peak:.1f} V)",
+                    f"It reached {peak:.1f} V after the engine started, so the alternator does charge, then it settled at "
+                    f"{v:.1f} V. Many newer cars lower the charging voltage once the battery is full ('smart' charging). "
+                    "If you're unsure, ask the mechanic to test the battery and alternator.")
+            elif self.started_in_check:
+                add("charging", "Charging (engine running)", "warning", f"{v:.1f} V",
+                    "Never reached the usual 13.2–14.9 V after the engine started. The battery may not be charging: "
+                    "ask a mechanic to check the battery and alternator.")
+            else:
+                add("charging", "Charging (engine running)", "warning", f"{v:.1f} V",
+                    "Below the usual 13.2–14.9 V. Many newer cars lower the charging voltage once the battery is full "
+                    "('smart' charging), so this isn't proof of a fault. For a clearer reading, run the check starting "
+                    "with the engine off; otherwise ask the mechanic to test the battery and alternator.")

@@ -123,8 +123,10 @@ class CarLogger(threading.Thread):
                     d = got.get(s.pid)
                     if d is not None and len(d) >= s.nbytes:
                         out[s.key] = float(s.decode(d))
-            if self.multi_ok:
+            if self.multi_ok and got_any:
                 return out
+            # Nothing came back for a multi-reading request: some cars (e.g. with the engine off, ignition ON)
+            # only answer one reading at a time, so ask one by one this cycle.
             if not got_any and self.multi_ok is None:
                 self.multi_empty += 1
                 if self.multi_empty >= 3:
@@ -324,10 +326,16 @@ class CarLogger(threading.Thread):
         if v is None:
             add("Battery & charging", "unknown", None, "No voltage reading yet.")
         elif rpm > 300:
-            ok = 13.2 <= v <= 14.9
-            add("Battery & charging", "good" if ok else "warning", f"{v:.1f} V",
-                "Alternator is charging normally." if ok else
-                "Outside the normal 13.2–14.9 V while running: get the alternator/battery checked.")
+            run_v = [h["voltage"] for h in hist if h.get("voltage") is not None and (h.get("rpm") or 0) > 300]
+            lo_v, hi_v = (min(run_v), max(run_v)) if run_v else (v, v)
+            if 13.2 <= v <= 14.9:
+                add("Battery & charging", "good", f"{v:.1f} V", "Alternator is charging normally.")
+            elif v < 13.2 and hi_v >= 13.5:
+                add("Battery & charging", "info", f"{v:.1f} V", f"Charging voltage has moved between {lo_v:.1f} and {hi_v:.1f} V "
+                    "with the engine running. Many newer cars lower it once the battery is full ('smart' charging).")
+            else:
+                add("Battery & charging", "warning", f"{v:.1f} V",
+                    "Outside the normal 13.2–14.9 V while running: get the alternator/battery checked.")
         else:
             st = "good" if v >= 12.4 else "warning" if v >= 12.0 else "serious"
             add("Battery & charging", st, f"{v:.1f} V",
